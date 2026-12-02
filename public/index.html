@@ -299,6 +299,19 @@
   #settings-body.in { animation: sheet-in .28s var(--metro); }
   @keyframes sheet-in { from { opacity: 0; transform: translateX(12px); } }
 
+  #blueprint { margin: 28px 0 0; overflow-wrap: anywhere; }
+  .current-focus h2 { color: var(--fg-2); font: 400 13px/1.5 var(--font); margin: 0 0 6px; }
+  .current-focus p { font: 300 clamp(26px, 3vw, 44px)/1.15 var(--font); margin: 0 0 20px; }
+  .domains { display: flex; flex-wrap: wrap; gap: 0 18px; border-bottom: 1px solid #333; }
+  .domains button { padding: 8px 0; border-bottom: 3px solid transparent; color: var(--fg-2); }
+  .domains button[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); }
+  .domains button:hover { color: var(--fg); }
+  .domain-empty { color: var(--fg-2); margin: 8px 0 16px; }
+  .turning-points { margin: 16px 0; overflow-wrap: anywhere; }
+  .turning-points summary { cursor: pointer; padding: 6px 0; }
+  .turning-points ol { padding: 0 0 0 14px; border-left: 1px solid #444; list-style: none; }
+  .turning-points li { margin: 12px 0; }
+  .turning-points time { color: var(--fg-2); margin-right: 8px; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -309,9 +322,11 @@
 <div class="wrap">
   <div class="start" id="start">
     <div class="tray"><span id="tray-l"></span><span class="tray-r"><select id="device"><option value="auto"></option><option value="phone"></option><option value="duo"></option></select><b id="clock"></b></span></div>
+    <section id="blueprint" hidden></section>
     <main id="main" class="groups" aria-busy="true">
       <div class="group"><div class="grid"><div class="tile w skel"></div><div class="tile m skel"></div></div></div>
     </main>
+    <details id="turning-points" class="turning-points" hidden></details>
     <div class="appbar">
       <button type="button" class="round" id="to-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1.09-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       <button type="button" class="round to-apps" id="to-apps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
@@ -853,7 +868,46 @@ function groupedStart(pins, list) {
   return html + '</div>';
 }
 
+const domainLabels = {
+  self: 'Daily', relationships: 'People',
+  exploration: 'Learning', creation: 'Projects', autonomy: 'Resources',
+};
+let selectedDomain = '';
+function registeredDomains(item) {
+  return Array.isArray(item?.domains) ? item.domains : [];
+}
+
+function renderBlueprint() {
+  const panel = $('blueprint');
+  const timeline = $('turning-points');
+  const data = state.data;
+  panel.hidden = !!state.device || !(data.blueprint || data.start_grouped);
+  timeline.hidden = panel.hidden;
+  if (panel.hidden) return;
+  const config = data.blueprint || {};
+  const zh = lang === 'zh';
+  const controls = [['', 'All'], ...Object.entries(domainLabels)].map(([id, label]) =>
+    `<button type="button" data-domain="${id}" aria-pressed="${id === selectedDomain}">${label}</button>`);
+  const focus = config.focus ? `<header class="current-focus"><h2>Current</h2><p>${esc(config.focus)}</p></header>` : '';
+  const markup = focus + '<div class="domains" role="group" aria-label="' + (zh ? '按领域浏览' : 'Browse by domain') + '">' + controls.join('') + '</div>';
+  if (panel.innerHTML !== markup) panel.innerHTML = markup;
+  const points = Array.isArray(config.turning_points) ? config.turning_points.filter(p =>
+    typeof p?.title === 'string' && (!selectedDomain || registeredDomains(p).includes(selectedDomain))) : [];
+  const history = points.sort((a,b) => String(b.date || '').localeCompare(String(a.date || ''))).map(p =>
+    '<li><time>' + esc(p.date) + '</time><strong>' + esc(p.title) + '</strong>' + (p.change ? '<div>' + esc(p.change) + '</div>' : '') + '</li>');
+  timeline.hidden = !points.length;
+  timeline.innerHTML = '<summary>Timeline</summary><ol>' + history.join('') + '</ol>';
+}
+
+function domainTiles(list) {
+  const matches = item => registeredDomains(navigationOf(item)).includes(selectedDomain);
+  return [...list.filter(matches).map(s => svcTile(s, 'm')),
+    ...(state.data.apps || []).filter(matches).map(a => appTile(a)),
+    ...(state.data.bookmarks || []).filter(matches).map(b => b.kind === 'note' ? noteTile(b, 'm') : markTile(b, 'm'))].join('');
+}
+
 function render() {
+  renderBlueprint();
   const main = $('main');
   const networkOpen = !!main.querySelector('.home-network[open]');
   main.removeAttribute('aria-busy');
@@ -872,7 +926,10 @@ function render() {
   const grouped = !!pins && state.data.start_grouped === true;
   // Group titles use the same capability mapping as the complete list.
   let rest = '';
-  if (grouped) {
+  const filtering = selectedDomain && !$('blueprint').hidden;
+  if (filtering) {
+    rest = domainTiles(list);
+  } else if (grouped) {
     rest = groupedStart(pins, list);
   } else if (pins) {
     rest = pinnedTiles(pins, list);
@@ -887,8 +944,14 @@ function render() {
     marks.forEach(([, items]) => { rest += items.map(b => markTile(b)).join(''); });
   }
   const online = state.data.devices.filter(item => item.online).length;
-  main.innerHTML = grouped ? rest + `<details class="home-network"${networkOpen ? ' open' : ''}><summary><strong>${T.network}</strong>${online} ${T.onlineOf(state.data.devices.length)}</summary><div class="grid">${overviewTile()}${deviceTiles()}</div></details>`
-    : `<section class="group"><div class="grid">${overviewTile()}${deviceTiles()}</div></section>` + (rest ? `<section class="group"><div class="grid">${rest}</div></section>` : '');
+  const tiles = rest ? '<section class="group"><div class="grid">' + rest + '</div></section>' : '';
+  if (filtering) {
+    main.innerHTML = tiles || '<p class="domain-empty">' + (lang === 'zh' ? '暂无条目' : 'No entries yet') + '</p>';
+  } else if (grouped || !$('blueprint').hidden) {
+    main.innerHTML = (grouped ? rest : tiles) + `<details class="home-network"${networkOpen ? ' open' : ''}><summary><strong>${T.network}</strong>${online} ${T.onlineOf(state.data.devices.length)}</summary><div class="grid">${overviewTile()}${deviceTiles()}</div></details>`;
+  } else {
+    main.innerHTML = `<section class="group"><div class="grid">${overviewTile()}${deviceTiles()}</div></section>` + tiles;
+  }
   state.sel = Math.min(state.sel, Math.max(n - 1, 0));
   if (state.animate) turnstile(main);
   renderApps();
@@ -1119,6 +1182,15 @@ function select(i) {
 }
 
 document.addEventListener('click', e => {
+  const domain = e.target.closest('[data-domain]');
+  if (domain) {
+    selectedDomain = domain.dataset.domain;
+    state.sel = 0;
+    state.engaged = false;
+    refresh();
+    $('blueprint').querySelector('[aria-pressed="true"]').focus();
+    return;
+  }
   const appOrder = e.target.closest('[data-app-order]');
   if (appOrder) {
     state.appsOrder = appOrder.dataset.appOrder;
@@ -1157,6 +1229,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('keydown', e => {
   if (!(e.target instanceof Element)) return;
+  if (e.target.closest('#blueprint')) return;
   if (e.target.closest('[data-app-order]')) return;
   if (e.target.closest('select')) return;   // 设备下拉框自己处理方向键
   if ($('settings').classList.contains('open')) {

@@ -47,3 +47,29 @@
 书签可选 `lines`、`badge` 和 `glyph` 字段。中、宽磁贴显示最多三行 `lines`，小磁贴仍显示图标。`badge` 显示短标记。摘要只展示配置提供的内容，不自动判断学习完成或更新课程进度。
 
 真实规划正文留在所属私有项目。服务器配置中的书签 URL 可以指向已有的 Tailnet 页面；开源仓库只提供通用摘要显示能力和虚构测试数据。
+
+## 首页分类
+
+在私有的 `services.json` 中配置下面的字段，运行现有扫描流程后生效。`blueprint` 对象或已启用的 `start_grouped` 会显示首页蓝图。首页用五个领域筛选磁贴。「All」显示常用入口，切换领域后直接显示已登记的磁贴与相关转折。
+
+```json
+{
+  "blueprint": {
+    "focus": "整理家庭照片",
+    "turning_points": [
+      {
+        "date": "2026-10-20",
+        "title": "第一次一起选照片",
+        "change": "从自动备份开始，每周挑一张照片，写下当时的故事。",
+        "domains": ["relationships", "creation"]
+      }
+    ]
+  },
+  "navigation": {
+    "Immich": {"domains": ["relationships"]},
+    "Gitea": {"category": "infra", "domains": ["creation", "autonomy"]}
+  }
+}
+```
+
+登记已有服务或书签用名称，登记 App 优先用 ID。将 `domains` 加入已有导航条目，可关联多个领域。界面上的 Daily、People、Learning、Projects、Resources分别使用 `self`、`relationships`、`exploration`、`creation`、`autonomy`。转折日期使用 YYYY-MM-DD，按日期从近到远显示。一条转折只录一次，各关联领域都可看到。私人记录保存在配置中，公开演示使用虚构样例。
