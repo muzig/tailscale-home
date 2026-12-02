@@ -1,5 +1,19 @@
 {
   "title": "Tailnet Home",
+  "blueprint": {
+    "focus": "Build a family photo archive",
+    "turning_points": [
+      {
+        "date": "2026-10-20",
+        "title": "Our first shared album",
+        "change": "We started choosing photos together each weekend.",
+        "domains": [
+          "relationships",
+          "creation"
+        ]
+      }
+    ]
+  },
   "demo": true,
   "tailnet": "example.github",
   "suffix": "example-tailnet.ts.net",
@@ -242,5 +256,18 @@
       "group": "Tools",
       "note": "Claude Code on the web / Remote Control"
     }
-  ]
+  ],
+  "navigation": {
+    "Immich": {
+      "domains": [
+        "relationships"
+      ]
+    },
+    "Gitea": {
+      "domains": [
+        "creation",
+        "autonomy"
+      ]
+    }
+  }
 }
