@@ -82,3 +82,10 @@ assert(el('main').innerHTML.includes('class="mark-summary"'), 'planning summary 
 run('state.data.start=[{name:plan.name,size:"s"}];render();');
 assert(!el('main').innerHTML.includes('class="mark-summary"'), 'small tiles retain their compact icon');
 console.log(`Passed: ${count} complete-list entries, purpose/name switching, fixed home, explicit category, fallback and English. DOM execution; visual verification is separate.`);
+
+run("applyLang('zh'); state.device=null; state.data=inputData; selectedDomain='relationships'; render()");
+assert(el('blueprint').innerHTML.includes('aria-pressed="true">People</button>'), 'domain labels stay English in Chinese mode');
+assert(el('main').innerHTML.includes('Immich'), 'People shows the registered photo service');
+assert(!el('main').innerHTML.includes('>Gitea<'), 'People excludes services registered to other domains');
+run("selectedDomain=''; render()");
+assert(el('blueprint').innerHTML.includes('aria-pressed="true">All</button>'), 'All restores the unfiltered start view');
